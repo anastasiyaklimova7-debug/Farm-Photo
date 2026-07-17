@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>On the farm</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 10px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #ecf0f1;
+            /* Убираем скроллбары (рулетку) */
+            height: 100vh;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            margin: 10px 0;
+            font-size: 28px;
+        }
+
+        .instructions {
+            background-color: #34495e;
+            padding: 10px 20px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            max-width: 800px;
+            text-align: center;
+            font-size: 15px;
+        }
+
+        .control-btn {
+            background-color: #8e44ad;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-bottom: 10px;
+            transition: background 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .control-btn:hover {
+            background-color: #9b59b6;
+        }
+
+        #message-box {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: rgba(44, 62, 80, 0.95);
+            color: #f1c40f; 
+            padding: 15px 30px;
+            border-radius: 12px;
+            border: 2px solid #f1c40f;
+            font-size: 26px;
+            font-weight: bold;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.8);
+            opacity: 0;
+            pointer-events: none; 
+            transition: opacity 0.3s ease-in-out;
+            z-index: 100;
+            min-width: 250px;
+        }
+        #message-box.visible {
+            opacity: 1;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            /* Умная ширина: подстраивается под экран, чтобы не было прокрутки вниз */
+            max-width: min(95vw, calc(80vh * 1.75)); 
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            cursor: none; 
+            /* Для мобильных устройств отключаем стандартные жесты на картинке */
+            touch-action: none;
+        }
+
+        #main-image {
+            display: block;
+            width: 100%;
+            height: auto;
+            user-select: none;
+            filter: brightness(60%); 
+            border-radius: 16px;
+        }
+
+        #hotspots-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .hotspot {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            border-radius: 50%; 
+            cursor: pointer;
+            background-color: transparent; 
+        }
+
+        /* Режим настройки (когда нажата кнопка) */
+        body.show-zones #game-container { cursor: default; }
+        body.show-zones #camera-assembly,
+        body.show-zones #minimap { display: none; }
+        body.show-zones .hotspot {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        body.show-zones .hotspot::after {
+            content: attr(data-id);
+            color: #000;
+            font-weight: bold;
+            font-size: 14px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 5px 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            pointer-events: none; 
+        }
+
+        #camera-assembly {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 260px; /* Вертикальный размер телефона */
+            aspect-ratio: 9 / 16; /* Пропорции смартфона */
+            pointer-events: none;
+            will-change: transform;
+            z-index: 10;
+        }
+
+        #camera-screen {
+            position: absolute;
+            z-index: 11;
+            /* Делаем экран зума еще чуть уже и ровняем по центру рамки смартфона */
+            left: 12%;   
+            top: 10%;    
+            width: 76%;  
+            height: 80%; 
+            background-image: url('https://i.postimg.cc/Zqh33LXq/Gemini-Generated-Image-kgd4nqkgd4nqkgd4.png');
+            background-repeat: no-repeat;
+            border-radius: 6%;
+            overflow: hidden;
+            will-change: background-position, background-size;
+        }
+
+        #camera-body {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 12; 
+        }
+
+        /* Прицел опущен чуть ниже */
+        #crosshair {
+            position: absolute;
+            top: 60%; /* Было 56%, стало 60% */
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px;
+            height: 30px;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            z-index: 13;
+        }
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 4px;
+            height: 4px;
+            background-color: red;
+            border-radius: 50%;
+        }
+
+        #minimap {
+            position: absolute;
+            z-index: 20;
+            top: 20px; 
+            right: 20px; /* Переместили в правый угол */
+            width: 120px; 
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 8px;
+            overflow: hidden;
+            pointer-events: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            background-color: #000;
+        }
+        #minimap img {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+        #minimap-frame {
+            position: absolute;
+            top: 0; 
+            left: 0;
+            border: 2px solid red;
+            box-sizing: border-box;
+            background-color: rgba(255, 0, 0, 0.1);
+            will-change: transform;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>On the farm</h1>
+    <div class="instructions">
+        <strong>How to play:</strong> Find the animals and make sentences with <em>this, that, these, those</em>. For example: <em>"This is a pig."</em>
+    </div>
+
+    <button id="toggle-zones-btn" class="control-btn">Show hints</button>
+
+    <div id="game-container">
+        <div id="message-box"></div>
+        <div id="hotspots-container"></div>
+
+        <!-- Новый фон фермы -->
+        <img id="main-image" src="https://i.postimg.cc/Zqh33LXq/Gemini-Generated-Image-kgd4nqkgd4nqkgd4.png" alt="Ферма">
+        
+        <div id="camera-assembly">
+            <div id="camera-screen"></div>
+            <!-- Новая камера (смартфон) -->
+            <img id="camera-body" src="https://i.postimg.cc/tgHPPz8q/Chat-GPT-Image-17-iul-2026-g-23-41-23.png" alt="Смартфон">
+            <div id="crosshair"></div>
+        </div>
+
+        <div id="minimap">
+            <img src="https://i.postimg.cc/Zqh33LXq/Gemini-Generated-Image-kgd4nqkgd4nqkgd4.png" alt="Миникарта">
+            <div id="minimap-frame"></div>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('game-container');
+        const mainImg = document.getElementById('main-image');
+        const cameraAssembly = document.getElementById('camera-assembly');
+        const cameraScreen = document.getElementById('camera-screen');
+        const minimap = document.getElementById('minimap');
+        const minimapFrame = document.getElementById('minimap-frame');
+        const toggleZonesBtn = document.getElementById('toggle-zones-btn');
+        const messageBox = document.getElementById('message-box');
+        const hotspotsContainer = document.getElementById('hotspots-container');
+
+        const ZOOM = 1.3; // Приближение камеры
+        let camW = 0, camH = 0;
+        let messageTimeout;
+
+        // СПИСОК ЖИВОТНЫХ (С обновленными предложениями)
+        const animals = [
+            { id: "cow", text: "This is a cow.", x: 35, y: 55, size: 12 },
+            { id: "pig", text: "This is a pig.", x: 25, y: 76, size: 10 },
+            { id: "chicken", text: "This is a chicken.", x: 50, y: 80, size: 8 },
+            { id: "chicks", text: "These are chicks.", x: 43, y: 92, size: 5 },
+            { id: "ducks", text: "These are ducks.", x: 75, y: 70, size: 9 },
+            { id: "bees", text: "These are bees.", x: 92, y: 62, size: 6 },
+            { id: "sheep", text: "Those are sheep.", x: 70, y: 52, size: 9 },      
+            { id: "goose", text: "That is a goose.", x: 83, y: 46, size: 8 },      
+            { id: "rabbits", text: "Those are rabbits.", x: 89, y: 34, size: 8 },  
+            { id: "butterfly", text: "That is a butterfly.", x: 86, y: 16, size: 6 }, 
+            { id: "horse", text: "That is a horse.", x: 13, y: 30, size: 12 },
+            { id: "rabbit", text: "That is a rabbit.", x: 15, y: 45, size: 7 },    
+            { id: "goat", text: "That is a goat.", x: 27, y: 48, size: 10 },
+            { id: "butterflies", text: "Those are butterflies.", x: 36, y: 20, size: 7 }
+        ];
+
+        animals.forEach(animal => {
+            const spot = document.createElement('div');
+            spot.classList.add('hotspot');
+            spot.style.left = animal.x + '%';
+            spot.style.top = animal.y + '%';
+            spot.style.width = animal.size + '%';
+            spot.style.height = animal.size + '%'; 
+            spot.dataset.id = animal.id;
+            
+            // Обработка клика по животному (работает всегда)
+            spot.addEventListener('mousedown', (e) => {
+                messageBox.textContent = animal.text;
+                messageBox.classList.add('visible');
+                
+                clearTimeout(messageTimeout);
+                messageTimeout = setTimeout(() => {
+                    messageBox.classList.remove('visible');
+                }, 4000);
+                
+                e.stopPropagation(); // Не пускаем клик дальше
+            });
+
+            // Для сенсорных экранов
+            spot.addEventListener('touchstart', (e) => {
+                messageBox.textContent = animal.text;
+                messageBox.classList.add('visible');
+                
+                clearTimeout(messageTimeout);
+                messageTimeout = setTimeout(() => {
+                    messageBox.classList.remove('visible');
+                }, 4000);
+                
+                e.stopPropagation();
+            });
+            
+            hotspotsContainer.appendChild(spot);
+        });
+
+        // Кнопка показа зон
+        toggleZonesBtn.addEventListener('click', () => {
+            document.body.classList.toggle('show-zones');
+            if(document.body.classList.contains('show-zones')) {
+                toggleZonesBtn.textContent = "Hide hints";
+            } else {
+                toggleZonesBtn.textContent = "Show hints";
+            }
+        });
+
+        function initCamera() {
+            camW = cameraAssembly.offsetWidth;
+            camH = cameraAssembly.offsetHeight;
+            
+            const rect = mainImg.getBoundingClientRect();
+            if (rect.width > 0) {
+                // Ставим камеру в центр при загрузке
+                updateCameraPosition(rect.width / 2, rect.height / 2, rect);
+            }
+        }
+
+        function handleMove(e) {
+            e.preventDefault(); // Запрещаем скролл экрана пальцем
+            const rect = mainImg.getBoundingClientRect();
+            
+            let clientX, clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            let x = clientX - rect.left;
+            let y = clientY - rect.top;
+
+            // Ограничиваем камеру пределами картинки
+            x = Math.max(0, Math.min(x, rect.width));
+            y = Math.max(0, Math.min(y, rect.height));
+
+            updateCameraPosition(x, y, rect);
+        }
+
+        function updateCameraPosition(x, y, rect) {
+            // Двигаем саму сборку камеры (центр = курсор)
+            const moveX = x - (camW / 2);
+            const moveY = y - (camH / 2);
+            cameraAssembly.style.transform = `translate3d(${moveX}px, ${moveY}px, 0)`;
+
+            // Зум: растягиваем фон
+            const bgWidth = rect.width * ZOOM;
+            const bgHeight = rect.height * ZOOM;
+            cameraScreen.style.backgroundSize = `${bgWidth}px ${bgHeight}px`;
+
+            // Вычисляем точные габариты экрана зума
+            const localScreenW = cameraScreen.offsetWidth;
+            const localScreenH = cameraScreen.offsetHeight;
+            
+            // Центрируем увеличенный фон относительно курсора
+            const bgPosX = (localScreenW / 2) - (x * ZOOM);
+            const bgPosY = (localScreenH / 2) - (y * ZOOM);
+            cameraScreen.style.backgroundPosition = `${bgPosX}px ${bgPosY}px`;
+
+            // Миникарта
+            const scaleX = minimap.offsetWidth / rect.width;
+            const scaleY = minimap.offsetHeight / rect.height;
+
+            const frameWidth = (rect.width / ZOOM) * scaleX;
+            const frameHeight = (rect.height / ZOOM) * scaleY;
+            
+            minimapFrame.style.width = frameWidth + 'px';
+            minimapFrame.style.height = frameHeight + 'px';
+
+            const frameX = (x * scaleX - frameWidth / 2);
+            const frameY = (y * scaleY - frameHeight / 2);
+            minimapFrame.style.transform = `translate3d(${frameX}px, ${frameY}px, 0)`;
+        }
+
+        container.addEventListener('mousemove', handleMove);
+        container.addEventListener('touchmove', handleMove, { passive: false });
+        
+        window.addEventListener('resize', () => {
+            setTimeout(initCamera, 100);
+        });
+
+        // Запуск после загрузки картинки
+        mainImg.onload = initCamera;
+        // Если картинка уже в кеше
+        if(mainImg.complete) {
+            initCamera();
+        }
+    </script>
+</body>
+</html>
