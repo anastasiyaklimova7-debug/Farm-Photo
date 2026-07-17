@@ -75,9 +75,8 @@
 
         #game-container {
             position: relative;
-            width: 100%;
-            /* Умная ширина: подстраивается под экран, чтобы не было прокрутки вниз */
-            max-width: min(95vw, calc(80vh * 1.75)); 
+            /* Контейнер теперь точно облегает картинку, не создавая лишнего пустого места */
+            display: inline-block;
             border-radius: 16px;
             box-shadow: 0 10px 30px rgba(0,0,0,0.5);
             cursor: none; 
@@ -87,7 +86,10 @@
 
         #main-image {
             display: block;
-            width: 100%;
+            /* Картинка подстраивается под экран: не выходит за края ни по ширине, ни по высоте */
+            max-width: 95vw;
+            max-height: 65vh; 
+            width: auto;
             height: auto;
             user-select: none;
             filter: brightness(60%); 
