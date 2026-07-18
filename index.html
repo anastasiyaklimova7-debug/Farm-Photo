@@ -141,8 +141,9 @@
             position: absolute;
             top: 0;
             left: 0;
-            width: 260px; /* Вертикальный размер телефона */
-            aspect-ratio: 9 / 16; /* Пропорции смартфона */
+            width: 380px; /* Увеличена ширина для комфорта */
+            max-width: 85vw; /* Ограничиваем на случай узких мобильных экранов */
+            /* Убрано жесткое aspect-ratio, теперь пропорции задаются самой картинкой без искажений */
             pointer-events: none;
             will-change: transform;
             z-index: 10;
@@ -164,11 +165,10 @@
         }
 
         #camera-body {
-            position: absolute;
-            top: 0;
-            left: 0;
+            position: relative; /* Изменено с absolute, чтобы картинка задавала высоту контейнеру */
+            display: block;
             width: 100%;
-            height: 100%;
+            height: auto;
             z-index: 12; 
         }
 
@@ -238,12 +238,12 @@
         <div id="message-box"></div>
         <div id="hotspots-container"></div>
 
-        <!-- Новый фон фермы -->
+        <!-- Фон фермы -->
         <img id="main-image" src="https://i.postimg.cc/Zqh33LXq/Gemini-Generated-Image-kgd4nqkgd4nqkgd4.png" alt="Ферма">
         
         <div id="camera-assembly">
             <div id="camera-screen"></div>
-            <!-- Новая камера (смартфон) -->
+            <!-- Камера (смартфон) -->
             <img id="camera-body" src="https://i.postimg.cc/tgHPPz8q/Chat-GPT-Image-17-iul-2026-g-23-41-23.png" alt="Смартфон">
             <div id="crosshair"></div>
         </div>
@@ -411,8 +411,9 @@
             setTimeout(initCamera, 100);
         });
 
-        // Запуск после загрузки картинки
+        // Запуск после загрузки картинок
         mainImg.onload = initCamera;
+        document.getElementById('camera-body').onload = initCamera;
         // Если картинка уже в кеше
         if(mainImg.complete) {
             initCamera();
